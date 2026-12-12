@@ -17,15 +17,14 @@
 
 ## 编辑白名单
 
-每行写一个源镜像，必须带标签。可在空格后填写目标仓库名。空行和 `#` 后的内容会被忽略。
+每行写一个源镜像的完整路径和标签，包含镜像仓库域名。Docker Hub 官方镜像使用 `docker.io/library/` 前缀，其他来源按实际路径填写。可在空格后填写目标仓库名。空行和 `#` 后的内容会被忽略。
 
 ```text
-nginx:1.27
-docker.io/library/redis:7-alpine
+docker.io/library/redis:8-alpine
 ghcr.io/owner/app:1.0.0 my-app
 ```
 
-以上示例的目标分别是 `nginx:1.27`、`redis:7-alpine` 和 `my-app:1.0.0`，前面统一加上 `<ACR_REGISTRY>/<ACR_NAMESPACE>/`。如果多个源镜像会写入同一仓库的同一标签，请指定不同的目标仓库名。
+以上示例的目标分别是 `redis:8-alpine` 和 `my-app:1.0.0`，前面统一加上 `<ACR_REGISTRY>/<ACR_NAMESPACE>/`。如果多个源镜像会写入同一仓库的同一标签，请指定不同的目标仓库名。
 
 提交前可在项目根目录用 `python3 mirror.py --dry-run` 预览映射，无需联网或登录。提交到 `main` 后，在 [Actions](https://github.com/pengtikui/mirror/actions/workflows/mirror.yml) 查看日志。仅修改配置或上游标签有更新时，可在该页面选择 **Run workflow → main** 手动同步。
 

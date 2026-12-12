@@ -1,8 +1,6 @@
-# 每行一个公开镜像，必须指定标签。可在空格后指定目标仓库名。
-# nginx:1.27
-# docker.io/library/redis:7-alpine
+# 每行填写公开镜像的完整路径和标签，可在空格后指定目标仓库名。
 # ghcr.io/owner/app:1.0.0 my-app
 
-redis:8-alpine
-postgres:18.7-alpine
-traefik:3.8
+docker.io/library/redis:8-alpine
+docker.io/library/postgres:18.7-alpine
+docker.io/library/traefik:3.8
