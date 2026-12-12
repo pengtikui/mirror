@@ -2,3 +2,7 @@
 # nginx:1.27
 # docker.io/library/redis:7-alpine
 # ghcr.io/owner/app:1.0.0 my-app
+
+redis:8-alpine
+postgres:18.7-alpine
+traefik:3.8
