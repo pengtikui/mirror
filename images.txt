@@ -4,3 +4,4 @@
 docker.io/library/redis:8-alpine
 docker.io/library/postgres:18.7-alpine
 docker.io/library/traefik:3.8
+docker.io/traefik/whoami:v1.12.0
