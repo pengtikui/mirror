@@ -1,0 +1,4 @@
+# 每行一个公开镜像，必须指定标签。可在空格后指定目标仓库名。
+# nginx:1.27
+# docker.io/library/redis:7-alpine
+# ghcr.io/owner/app:1.0.0 my-app
