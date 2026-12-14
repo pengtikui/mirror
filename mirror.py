@@ -1,6 +1,7 @@
 """Copy explicitly tagged public images to one Alibaba Cloud ACR namespace."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ from tempfile import TemporaryDirectory
 NAME = re.compile(r"[a-z0-9]+(?:(?:[.]|__?|-+)[a-z0-9]+)*")
 HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]+")
 TAG = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 def parse_images(lines):
@@ -39,6 +41,49 @@ def parse_images(lines):
     return plan
 
 
+def inspect_manifest(source, env):
+    result = subprocess.run(
+        ["skopeo", "inspect", "--raw", "--no-creds", "--retry-times", "3",
+         f"docker://{source}"],
+        stdout=subprocess.PIPE, check=True, env=env,
+    )
+    return json.loads(result.stdout)
+
+
+def resolve_source(source, env):
+    # Never select the runner's native platform from a multi-platform index.
+    images, attestations = [], []
+    for entry in inspect_manifest(source, env).get("manifests") or []:
+        annotations = entry.get("annotations") or {}
+        platform = entry.get("platform") or {}
+        if (annotations.get("vnd.docker.reference.type") == "attestation-manifest"
+                and platform.get("os") == platform.get("architecture") == "unknown"):
+            attestations.append(entry)
+        else:
+            images.append(entry)
+    if len(images) != 1 or not attestations:
+        return source
+
+    digest = images[0].get("digest", "")
+    platform = images[0].get("platform") or {}
+    if not DIGEST.fullmatch(digest) or any(
+        platform.get(key) in (None, "", "unknown") for key in ("os", "architecture")
+    ):
+        return source
+
+    # Only omit BuildKit attestations that ACR rejects. Keep legacy ones intact.
+    repository = source.rsplit(":", 1)[0]
+    for entry in attestations:
+        if (entry["annotations"].get("vnd.docker.reference.digest") != digest
+                or not DIGEST.fullmatch(entry.get("digest", ""))):
+            return source
+        manifest = inspect_manifest(f"{repository}@{entry['digest']}", env)
+        if manifest.get("config", {}).get("mediaType") != "application/vnd.oci.empty.v1+json":
+            return source
+    print(f"跳过 ACR 不支持的构建证明，复制 {platform['os']}/{platform['architecture']} {digest}")
+    return f"{repository}@{digest}"
+
+
 def sync(plan):
     keys = ("ACR_REGISTRY", "ACR_NAMESPACE", "ACR_USERNAME", "ACR_PASSWORD")
     missing = [key for key in keys if not os.environ.get(key)]
@@ -62,10 +107,15 @@ def sync(plan):
         for target, source in plan.items():
             destination = f"{registry}/{namespace}/{target}"
             print(f"{source} -> {destination}")
+            try:
+                ref = resolve_source(source, env)
+            except (subprocess.CalledProcessError, ValueError) as error:
+                print(f"检查镜像清单失败，尝试完整复制（{error}）")
+                ref = source
             result = subprocess.run(
                 ["skopeo", "copy", "--all", "--retry-times", "3",
                  "--src-no-creds", "--dest-authfile", auth,
-                 f"docker://{source}", f"docker://{destination}"],
+                 f"docker://{ref}", f"docker://{destination}"],
                 env=env,
             )
             if result.returncode:

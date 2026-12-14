@@ -32,5 +32,6 @@ ghcr.io/owner/app:1.0.0 my-app
 
 - 先校验整个白名单。通配符、缺失标签、重复目标等错误会阻止本次同步。
 - 使用 [Skopeo](https://github.com/containers/skopeo/blob/main/docs/skopeo-copy.1.md) 匿名拉取源镜像，复制全部平台并保留原标签。目标同名标签可能被更新。
+- 如果索引中只有一个运行平台，且其余条目都是 ACR 不支持的 [BuildKit 构建证明](https://docs.docker.com/build/metadata/attestations/attestation-storage/)（配置类型为 `application/vnd.oci.empty.v1+json`），则按该平台的摘要复制镜像，跳过证明。此时目标标签指向平台镜像，摘要与源索引不同。多平台镜像仍完整复制。
 - 单个镜像复制失败后继续处理其余镜像，最后列出失败项并标记工作流失败。已成功推送的镜像会保留。
 - 从白名单移除条目只会停止后续同步，ACR 中已有的镜像会保留。
